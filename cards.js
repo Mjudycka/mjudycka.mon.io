@@ -10,7 +10,7 @@ window.CARDS = [
   { mn: "Үгүй", pl: "Nie", note: "ugui" },
   { mn: "Ус", pl: "Woda", note: "us" },
   { mn: "Морь", pl: "Koń", note: "mor'" },
-  { mn: "Тийм байх аа", pl: "Tak myślę (I think so)"},
-  {mn: "Тэгнэ ээ", pl: "Zrobię to"},
-  {mn: "Хамаагүй", pl: "Nie ważne"},
+  { mn: "Тийм байх аа", pl: "Tak myślę (I think so)", note: "tim ben aa"},
+  {mn: "Тэгнэ ээ", pl: "Zrobię to", note: "tegnee"},
+  {mn: "Хамаагүй", pl: "Nie ważne", note: "hamaagui"},
 ];
