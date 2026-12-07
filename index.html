@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiszki z mongolskiego</title>
+<style>
+  :root{
+    --bg1:#e8f7f1; --bg2:#eef0ff; --ink:#1f2a37; --muted:#6b7a8c;
+    --accent:#2bb39a; --accent-d:#1d8f7a; --good:#22b573; --bad:#ef5b6b;
+    --card:#fff; --radius:22px;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; color:var(--ink);
+    font-family:-apple-system,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    background:linear-gradient(135deg,var(--bg1),var(--bg2)) fixed;
+    display:flex; justify-content:center; padding:24px 16px 40px;
+  }
+  main{width:100%; max-width:520px}
+  header{display:flex; justify-content:space-between; align-items:center; margin-bottom:14px}
+  h1{font-size:1.15rem; margin:0; letter-spacing:.2px}
+  h1 span{color:var(--accent)}
+  .toggle{
+    border:0; background:#fff; color:var(--muted); padding:7px 13px; border-radius:99px;
+    font-size:.8rem; cursor:pointer; box-shadow:0 2px 8px rgba(30,60,90,.08);
+  }
+  .toggle:hover{color:var(--accent-d)}
+  .progress{height:8px; background:rgba(255,255,255,.8); border-radius:99px; overflow:hidden}
+  .bar{height:100%; width:0; background:linear-gradient(90deg,var(--accent),#5fd3bd); transition:width .4s}
+  .meta{display:flex; justify-content:space-between; font-size:.78rem; color:var(--muted); margin:8px 4px 18px}
+
+  .scene{perspective:1200px; height:250px; cursor:pointer}
+  .card{
+    position:relative; width:100%; height:100%;
+    transform-style:preserve-3d; transition:transform .6s cubic-bezier(.2,.8,.2,1);
+  }
+  .card.flipped{transform:rotateY(180deg)}
+  .face{
+    position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden;
+    background:var(--card); border-radius:var(--radius);
+    box-shadow:0 12px 34px rgba(30,60,90,.12);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:20px; text-align:center;
+  }
+  .back{transform:rotateY(180deg)}
+  .word{font-size:2.3rem; font-weight:650; line-height:1.2; word-break:break-word}
+  .note{margin-top:10px; color:var(--muted); font-size:.95rem}
+  .hint{position:absolute; bottom:14px; font-size:.72rem; color:#a3afbd}
+  .back.good{box-shadow:0 12px 34px rgba(34,181,115,.3); outline:3px solid var(--good)}
+  .back.bad{box-shadow:0 12px 34px rgba(239,91,107,.3); outline:3px solid var(--bad)}
+  .verdict{font-size:.85rem; font-weight:600; margin-bottom:8px}
+  .good .verdict{color:var(--good)} .bad .verdict{color:var(--bad)}
+
+  .options{display:grid; gap:10px; margin-top:20px}
+  .opt{
+    border:2px solid transparent; background:#fff; border-radius:16px; padding:14px 16px;
+    font-size:1rem; color:var(--ink); text-align:left; cursor:pointer;
+    box-shadow:0 4px 14px rgba(30,60,90,.07); transition:.15s;
+  }
+  .opt:hover:not(:disabled){border-color:var(--accent); transform:translateY(-1px)}
+  .opt:disabled{cursor:default}
+  .opt.right{background:#e6f8ef; border-color:var(--good)}
+  .opt.wrong{background:#fdecee; border-color:var(--bad)}
+  .opt small{color:var(--muted); margin-right:8px}
+
+  .next{
+    display:none; margin:18px auto 0; border:0; background:var(--accent); color:#fff;
+    padding:13px 34px; border-radius:99px; font-size:1rem; font-weight:600; cursor:pointer;
+    box-shadow:0 8px 20px rgba(43,179,154,.35);
+  }
+  .next:hover{background:var(--accent-d)}
+  .next.show{display:block}
+
+  .done{display:none; text-align:center; background:#fff; border-radius:var(--radius); padding:36px 24px;
+        box-shadow:0 12px 34px rgba(30,60,90,.12)}
+  .done h2{margin:0 0 8px} .done p{color:var(--muted)}
+  .big{font-size:3rem; margin:6px 0}
+  .hidden{display:none !important}
+  @media (max-width:420px){.word{font-size:1.9rem}.scene{height:220px}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Монгол <span>fiszki</span></h1>
+    <button class="toggle" id="dir">🇲🇳 → 🇵🇱</button>
+  </header>
+
+  <div id="quiz">
+    <div class="progress"><div class="bar" id="bar"></div></div>
+    <div class="meta"><span id="left"></span><span id="mistakes"></span></div>
+
+    <div class="scene" id="scene">
+      <div class="card" id="card">
+        <div class="face front"><div class="word" id="q"></div><div class="note" id="qnote"></div><div class="hint">kliknij, aby obrócić</div></div>
+        <div class="face back" id="back"><div class="verdict" id="verdict"></div><div class="word" id="a"></div><div class="note" id="anote"></div></div>
+      </div>
+    </div>
+
+    <div class="options" id="options"></div>
+    <button class="next" id="next">Dalej →</button>
+  </div>
+
+  <div class="done" id="done">
+    <div class="big">🎉</div>
+    <h2>Gotowe!</h2>
+    <p id="summary"></p>
+    <button class="next show" id="again">Jeszcze raz</button>
+  </div>
+</main>
+
+<script src="cards.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const cards = (window.CARDS || []).filter(c => c.mn && c.pl);
+  let reverse = false;           // false: mn -> pl, true: pl -> mn
+  let queue = [], current = null, answered = false, total = 0, mistakes = 0, mastered = 0;
+
+  const shuffle = a => { for (let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];} return a; };
+  const front = c => reverse ? c.pl : c.mn;
+  const backT = c => reverse ? c.mn : c.pl;
+
+  function start(){
+    queue = shuffle(cards.map((_,i)=>i));
+    total = queue.length; mistakes = 0; mastered = 0;
+    $('done').classList.add('hidden'); $('quiz').classList.remove('hidden');
+    nextCard();
+  }
+
+  function nextCard(){
+    if(!queue.length) return finish();
+    current = queue[0]; answered = false;
+    const c = cards[current];
+    $('card').classList.remove('flipped');
+    $('next').classList.remove('show');
+
+    // chwilę czekamy, żeby tekst nie "mignął" przy obrocie
+    $('q').textContent = front(c);
+    $('qnote').textContent = reverse ? '' : (c.note || '');
+    setTimeout(()=>{
+      $('a').textContent = backT(c);
+      $('anote').textContent = reverse ? (c.note || '') : '';
+    }, 300);
+
+    // odpowiedzi: poprawna + do 3 losowych błędnych (unikalne)
+    const pool = shuffle(cards.map((x,i)=>i).filter(i=>i!==current && backT(cards[i])!==backT(c)));
+    const seen = new Set([backT(c)]), opts = [current];
+    for(const i of pool){ if(opts.length>=4) break; const t=backT(cards[i]); if(!seen.has(t)){seen.add(t); opts.push(i);} }
+    shuffle(opts);
+    const box = $('options'); box.innerHTML = '';
+    opts.forEach((idx,n)=>{
+      const b = document.createElement('button');
+      b.className = 'opt'; b.innerHTML = `<small>${n+1}</small>${esc(backT(cards[idx]))}`;
+      b.onclick = () => choose(idx, b);
+      box.appendChild(b);
+    });
+    updateStats();
+  }
+
+  function choose(idx, btn){
+    if(answered) return; answered = true;
+    const ok = idx === current;
+    [...$('options').children].forEach((b,i)=>{ b.disabled = true; });
+    // zaznacz poprawną
+    [...$('options').children].forEach(b=>{ if(b.textContent.slice(1)===backT(cards[current])) b.classList.add('right'); });
+    if(!ok) btn.classList.add('wrong');
+
+    $('back').className = 'face back ' + (ok ? 'good' : 'bad');
+    $('verdict').textContent = ok ? '✓ Dobrze!' : '✗ Wróci jeszcze raz';
+    $('card').classList.add('flipped');
+
+    queue.shift();
+    if(ok){ mastered++; }
+    else {
+      mistakes++;
+      // wraca za 3–5 kart (lub na koniec, jeśli kolejka krótka)
+      const pos = Math.min(queue.length, 3 + (Math.random()*3|0));
+      queue.splice(pos, 0, current);
+    }
+    updateStats(true);
+    $('next').classList.add('show');
+    $('next').focus({preventScroll:true});
+  }
+
+  function updateStats(){
+    const uniqueLeft = new Set(queue).size + (answered ? 0 : 0);
+    $('bar').style.width = (total ? (total - new Set(queue).size) / total * 100 : 0) + '%';
+    $('left').textContent = `Do opanowania: ${new Set(queue).size} / ${total}`;
+    $('mistakes').textContent = mistakes ? `Pomyłki: ${mistakes}` : '';
+  }
+
+  function finish(){
+    $('quiz').classList.add('hidden'); $('done').classList.remove('hidden');
+    $('summary').textContent = mistakes
+      ? `Opanowane ${total} fiszek. Pomyłek po drodze: ${mistakes}.`
+      : `Wszystkie ${total} fiszek za pierwszym razem. Świetnie!`;
+  }
+
+  const esc = s => s.replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+
+  $('scene').onclick = () => $('card').classList.toggle('flipped');
+  $('next').onclick = nextCard;
+  $('again').onclick = start;
+  $('dir').onclick = () => {
+    reverse = !reverse;
+    $('dir').textContent = reverse ? '🇵🇱 → 🇲🇳' : '🇲🇳 → 🇵🇱';
+    start();
+  };
+  document.addEventListener('keydown', e => {
+    if(e.key>='1' && e.key<='4' && !answered){ const b=$('options').children[+e.key-1]; if(b) b.click(); }
+    else if((e.key==='Enter'||e.key===' ') && answered){ e.preventDefault(); nextCard(); }
+  });
+
+  if(cards.length < 2){
+    $('quiz').innerHTML = '<p style="text-align:center">Dodaj co najmniej 2 fiszki w pliku <b>cards.js</b> ✏️</p>';
+  } else start();
+})();
+</script>
+</body>
+</html>
